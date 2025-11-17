@@ -6,13 +6,15 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class Service extends Thread {
     private Socket socket;
     private BufferedReader in;
     private PrintWriter out;
     private ArrayList<Account> accounts = new ArrayList<>();
-    private ArrayList<Msg> messages = new ArrayList<>();
+    static List<Msg> messages = Collections.synchronizedList(new ArrayList<>()) ;
     private String name;
     private int ID = 0;
 
@@ -29,11 +31,11 @@ public class Service extends Thread {
     public void run() {
         out.println("WELCOME");
         try {
-
-            while (true) {
-                String linea = in.readLine(); // esempio di input: "ADD Ciao a tutti"
-                String[] cmds = linea.split(" ", 2); // parti[0] = "ADD", parti[1] = "Ciao a tutti"
-                if (cmds[0] == null)
+            String linea = in.readLine();
+            String[] s = linea.split("-");
+            for (String l : s ) {
+                String[] cmds = l.split(" ", 2);
+                if (cmds[0].isEmpty())
                     break;
 
                 switch (cmds[0]) {
@@ -58,13 +60,11 @@ public class Service extends Thread {
                         }
                         remove(cmds[1]);
                         break;
-                    case "QUIT":
-                        out.println("BYE");
-                        socket.close();
-                        break;
                     case "LOGIN":
                         while (!login(cmds[1])) {
                             out.println("ERR");
+                            socket.close();
+                            return;
                         }
                         break;
                     default:
@@ -72,44 +72,39 @@ public class Service extends Thread {
                         break;
                 }
             }
+            socket.close();
         } catch (Exception e) {
-            // TODO: handle exception
+            e.printStackTrace();
         }
     }
 
-    private synchronized void add(String msg) throws IOException {
-        if (msg != null) {
+    private void add(String msg) throws IOException {
+        if (msg != null && !msg.isEmpty()) {
             Msg m = new Msg(ID, name, msg);
             messages.add(m);
-            out.println("OK ADDED" + ID);
+            out.println("OK ADDED " + ID);
             ID++;
-
         } else {
             out.println("ERR SYNTAX");
-
         }
     }
 
-    private synchronized void remove(String sId) {
-        int id;
-        if(sId == null||sId==""){
+    private void remove(String sId) {
+        if (sId == null || sId.isEmpty()) {
             out.println("ERR SYNTAX");
-        }else{
+        } else {
             try {
-                id = Integer.parseInt(sId);
-                if (messages.get(id).removeElement(name)) {
+                int id = Integer.parseInt(sId);
+                if (id >= 0 && id < messages.size() && messages.get(id).removeElement(name)) {
                     out.println("OK DELETED");
                     ID--;
-                }else{
+                } else {
                     out.println("ERR PERMISSION");
                 }
             } catch (NumberFormatException ex) {
                 out.println("ERR NOTFOUND");
-    
             }
         }
-        
-
     }
 
     private void show() {
@@ -121,10 +116,10 @@ public class Service extends Thread {
     }
 
     private boolean login(String name) throws IOException {
-        if(name == null||name==""){
+        if (name == null || name.isEmpty()) {
             out.println("ERR SYNTAX");
             return false;
-        }else{
+        } else {
             Account login = new Account(name, "1234");
             for (Account account : accounts) {
                 if (account.equals(login)) {
@@ -135,7 +130,5 @@ public class Service extends Thread {
             }
             return false;
         }
-
     }
-
 }

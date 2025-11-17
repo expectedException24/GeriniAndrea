@@ -9,8 +9,6 @@ import java.net.Socket;
 public class Main {
 public static void main(String[] args) throws Exception {
         ServerSocket server = new ServerSocket(3000);
-
-        
         do {
             Socket u = server.accept();
             BufferedReader in = new BufferedReader(new InputStreamReader(u.getInputStream()));
